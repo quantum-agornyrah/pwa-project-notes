@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+
+# local env files (env files with values are not committed)
+.env
+.env.*.local
+
+# logs
+logs/
+*.log
+npm-debug.log*
+
+# editor / OS junk
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.swp
+
+# misc
+*.local
