@@ -1,32 +1,17 @@
-import 'vuetify/styles'
-import { createVuetify } from 'vuetify'
-import { aliases, mdi } from 'vuetify/iconsets/mdi'
+import { createVuetify } from 'vuetify';
+import 'vuetify/styles';
+import '@mdi/font/css/materialdesignicons.css';
 
 export default createVuetify({
-  icons: {
-    defaultSet: 'mdi',
-    aliases,
-    sets: { mdi },
-  },
   theme: {
-    defaultTheme: 'system',
+    defaultTheme: 'light',
     themes: {
       light: {
-        dark: false,
         colors: {
-          primary: '#6750a4',
-          surface: '#fffbfe',
-          background: '#f6f2fa',
-        },
-      },
-      dark: {
-        dark: true,
-        colors: {
-          primary: '#d0bcff',
-          surface: '#2b2930',
-          background: '#1e1e2e',
-        },
-      },
-    },
-  },
-})
+          primary: '#1a73e8',
+          secondary: '#5f6368'
+        }
+      }
+    }
+  }
+});
