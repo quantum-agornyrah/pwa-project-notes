@@ -42,6 +42,22 @@ export async function deleteNote(id) {
   await db.delete(STORE, id);
 }
 
+export async function togglePin(id) {
+  const db = await getDb();
+  const note = await db.get(STORE, id);
+  if (note) {
+    note.pinned = !note.pinned;
+    await db.put(STORE, note); // don't touch updatedAt — pinning shouldn't reorder by recency
+  }
+  return note;
+}
+
+export async function restoreNote(record) {
+  const db = await getDb();
+  await db.put(STORE, record); // re-insert as-is, for undoing a delete
+  return record;
+}
+
 export async function clearSyncFlags(ids) {
   const db = await getDb();
   const tx = db.transaction(STORE, 'readwrite');

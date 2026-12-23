@@ -1,0 +1,113 @@
+:root {
+  --ease: cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+html,
+body {
+  font-family: 'Inter', 'Roboto', sans-serif;
+}
+
+.v-application {
+  font-family: 'Inter', 'Roboto', sans-serif !important;
+}
+
+::selection {
+  background: rgba(26, 115, 232, 0.25);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 134, 139, 0.4);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Masonry layout for note cards */
+.masonry {
+  columns: 1;
+  column-gap: 16px;
+}
+
+@media (min-width: 600px) {
+  .masonry {
+    columns: 2;
+  }
+}
+
+@media (min-width: 960px) {
+  .masonry {
+    columns: 3;
+  }
+}
+
+@media (min-width: 1280px) {
+  .masonry {
+    columns: 4;
+  }
+}
+
+.note-card {
+  break-inside: avoid;
+  margin-bottom: 16px;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease),
+    border-color 0.15s var(--ease);
+  animation: card-in 0.18s var(--ease) both;
+}
+
+.note-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.note-card--pinned {
+  border-color: rgba(26, 115, 232, 0.45) !important;
+}
+
+.note-body {
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.delete-btn:hover {
+  color: #d93025 !important;
+}
+
+.fab-btn {
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease) !important;
+}
+
+.fab-btn:hover {
+  transform: scale(1.07);
+}
+
+kbd {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 5px;
+  margin: 0 1px;
+  opacity: 0.7;
+  font-size: 0.78em;
+  font-family: inherit;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
