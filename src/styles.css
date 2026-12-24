@@ -101,6 +101,58 @@ kbd {
   font-family: inherit;
 }
 
+/* Note card colors (light theme; darker tints in dark theme) */
+.note-card--red { background: #fce8e6; }
+.note-card--orange { background: #feefe3; }
+.note-card--yellow { background: #fef7e0; }
+.note-card--green { background: #e6f4ea; }
+.note-card--teal { background: #e0f2ef; }
+.note-card--blue { background: #e8f0fe; }
+.note-card--purple { background: #f1e8fd; }
+.note-card--pink { background: #fce8f0; }
+
+.v-theme--dark .note-card--red { background: #3a2c2b; }
+.v-theme--dark .note-card--orange { background: #3d3127; }
+.v-theme--dark .note-card--yellow { background: #3a3527; }
+.v-theme--dark .note-card--green { background: #28352c; }
+.v-theme--dark .note-card--teal { background: #233431; }
+.v-theme--dark .note-card--blue { background: #263341; }
+.v-theme--dark .note-card--purple { background: #332a3f; }
+.v-theme--dark .note-card--pink { background: #3c2a31; }
+
+/* Color picker swatches */
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease);
+}
+
+.swatch:hover {
+  transform: scale(1.15);
+}
+
+.swatch--default {
+  background: rgb(var(--v-theme-surface));
+  box-shadow: inset 0 0 0 1px rgba(128, 134, 139, 0.5);
+}
+
+.swatch--selected {
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-surface)), 0 0 0 4px rgb(var(--v-theme-primary));
+}
+
+.swatch--selected.swatch--default {
+  box-shadow: inset 0 0 0 1px rgba(128, 134, 139, 0.5), 0 0 0 2px rgb(var(--v-theme-surface)),
+    0 0 0 4px rgb(var(--v-theme-primary));
+}
+
+.tag-chip {
+  cursor: pointer;
+}
+
 @keyframes card-in {
   from {
     opacity: 0;

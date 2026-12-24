@@ -2,9 +2,16 @@
   <v-app>
     <v-app-bar flat color="background" extension-height="76">
       <template #prepend>
-        <v-icon icon="mdi-note-edit-outline" color="primary" size="28" class="ml-3 mr-2" />
+        <v-icon
+          :icon="view === 'trash' ? 'mdi-delete-outline' : 'mdi-note-edit-outline'"
+          color="primary"
+          size="28"
+          class="ml-3 mr-2"
+        />
       </template>
-      <v-app-bar-title class="font-weight-bold">Notes</v-app-bar-title>
+      <v-app-bar-title class="font-weight-bold">
+        {{ view === 'trash' ? 'Trash' : 'Notes' }}
+      </v-app-bar-title>
 
       <v-chip
         v-if="!online"
@@ -29,16 +36,32 @@
         {{ pendingCount }} pending
       </v-chip>
       <v-chip
-        v-if="!loading && notes.length"
+        v-if="!loading && view === 'notes'"
         class="mr-2"
         color="secondary"
         variant="tonal"
         size="small"
         label
       >
-        {{ notes.length }} {{ notes.length === 1 ? 'note' : 'notes' }}
+        {{ activeNotes.length }} {{ activeNotes.length === 1 ? 'note' : 'notes' }}
       </v-chip>
 
+      <v-btn
+        v-if="view === 'trash'"
+        icon="mdi-arrow-left"
+        variant="text"
+        size="small"
+        aria-label="Back to notes"
+        @click="view = 'notes'"
+      />
+      <v-btn
+        v-else
+        icon="mdi-delete-outline"
+        variant="text"
+        size="small"
+        aria-label="Open trash"
+        @click="view = 'trash'"
+      />
       <v-btn
         icon
         variant="text"
@@ -79,9 +102,57 @@
           </v-card>
         </div>
 
+        <!-- Trash header -->
+        <div v-else-if="view === 'trash'" class="d-flex align-center mb-4">
+          <v-chip size="small" variant="tonal" color="secondary" label>
+            {{ trashNotes.length }} in trash
+          </v-chip>
+          <v-btn
+            variant="text"
+            color="error"
+            prepend-icon="mdi-delete-sweep"
+            class="ml-auto"
+            :disabled="trashNotes.length === 0"
+            @click="confirmEmpty = true"
+          >
+            Empty trash
+          </v-btn>
+        </div>
+
+        <!-- Tag filter bar -->
+        <v-expand-transition>
+          <div v-if="view === 'notes' && activeTag" class="d-flex align-center mb-3">
+            <span class="text-caption text-medium-emphasis mr-2">Filtering by tag</span>
+            <v-chip
+              closable
+              color="primary"
+              label
+              rounded="pill"
+              @click:close="activeTag = null"
+            >
+              #{{ activeTag }}
+            </v-chip>
+          </div>
+        </v-expand-transition>
+
+        <!-- Trash empty -->
+        <v-empty-state
+          v-if="!loading && view === 'trash' && trashNotes.length === 0"
+          icon="mdi-delete-outline"
+          color="secondary"
+          headline="Trash is empty"
+          :text="`Deleted notes stay here for ${TRASH_RETENTION_DAYS} days before being removed automatically.`"
+        >
+          <template #actions>
+            <v-btn variant="text" prepend-icon="mdi-arrow-left" @click="view = 'notes'">
+              Back to notes
+            </v-btn>
+          </template>
+        </v-empty-state>
+
         <!-- First run -->
         <v-empty-state
-          v-else-if="notes.length === 0"
+          v-else-if="!loading && view === 'notes' && activeNotes.length === 0"
           icon="mdi-note-plus-outline"
           color="primary"
           headline="No notes yet"
@@ -102,29 +173,37 @@
 
         <!-- No search results -->
         <v-empty-state
-          v-else-if="visibleNotes.length === 0"
+          v-else-if="!loading && visibleNotes.length === 0"
           icon="mdi-magnify"
           color="secondary"
-          :headline="`No notes match “${search.trim()}”`"
-          text="Try a different keyword, or clear the search to see everything."
+          :headline="`Nothing matches “${search.trim()}”`"
+          text="Try a different keyword, or clear the filters to see everything."
         >
           <template #actions>
-            <v-btn variant="text" prepend-icon="mdi-close" @click="search = ''">
-              Clear search
+            <v-btn
+              variant="text"
+              prepend-icon="mdi-close"
+              @click="search = ''; activeTag = null"
+            >
+              Clear filters
             </v-btn>
           </template>
         </v-empty-state>
 
         <!-- Notes -->
-        <div v-else class="masonry">
+        <div v-else-if="!loading" class="masonry">
           <v-card
             v-for="note in visibleNotes"
             :key="note.id"
             rounded="lg"
             border
             flat
-            :class="['note-card', { 'note-card--pinned': note.pinned }]"
-            @click="openEditor(note)"
+            :class="[
+              'note-card',
+              { 'note-card--pinned': note.pinned && view === 'notes' },
+              note.color ? `note-card--${note.color}` : ''
+            ]"
+            @click="view === 'notes' && openEditor(note)"
           >
             <v-card-item>
               <v-card-title class="text-subtitle-1 font-weight-semibold text-truncate">
@@ -136,39 +215,85 @@
               {{ note.body }}
             </v-card-text>
 
+            <div v-if="view === 'notes' && note.tags?.length" class="px-4 pb-1 d-flex flex-wrap">
+              <v-chip
+                v-for="t in note.tags"
+                :key="t"
+                size="x-small"
+                label
+                variant="tonal"
+                rounded="pill"
+                class="tag-chip mr-1 mb-1"
+                @click.stop="activeTag = activeTag === t ? null : t"
+              >
+                #{{ t }}
+              </v-chip>
+            </div>
+
             <v-card-actions class="px-3 pb-2">
               <v-icon
-                v-if="note.pendingSync"
+                v-if="view === 'notes' && note.pendingSync"
                 icon="mdi-cloud-upload-outline"
                 size="x-small"
                 color="warning"
                 class="mr-1"
                 title="Pending sync"
               />
-              <span class="text-caption text-medium-emphasis" :title="fullDate(note.updatedAt)">
-                {{ timeAgo(note.updatedAt) }}
+              <span
+                class="text-caption text-medium-emphasis"
+                :title="view === 'notes' ? fullDate(note.updatedAt) : fullDate(note.trashedAt)"
+              >
+                {{ view === 'notes' ? timeAgo(note.updatedAt) : purgeIn(note.trashedAt) }}
               </span>
               <v-spacer />
-              <v-btn
-                icon
-                size="x-small"
-                variant="text"
-                :color="note.pinned ? 'primary' : undefined"
-                :aria-label="note.pinned ? 'Unpin note' : 'Pin note'"
-                @click.stop="togglePin(note)"
-              >
-                <v-icon :icon="note.pinned ? 'mdi-pin' : 'mdi-pin-outline'" size="small" />
-              </v-btn>
-              <v-btn
-                icon
-                size="x-small"
-                variant="text"
-                class="delete-btn"
-                aria-label="Delete note"
-                @click.stop="remove(note)"
-              >
-                <v-icon icon="mdi-delete-outline" size="small" />
-              </v-btn>
+
+              <!-- Notes view actions -->
+              <template v-if="view === 'notes'">
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  :color="note.pinned ? 'primary' : undefined"
+                  :aria-label="note.pinned ? 'Unpin note' : 'Pin note'"
+                  @click.stop="togglePin(note)"
+                >
+                  <v-icon :icon="note.pinned ? 'mdi-pin' : 'mdi-pin-outline'" size="small" />
+                </v-btn>
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  class="delete-btn"
+                  aria-label="Move to trash"
+                  @click.stop="remove(note)"
+                >
+                  <v-icon icon="mdi-delete-outline" size="small" />
+                </v-btn>
+              </template>
+
+              <!-- Trash view actions -->
+              <template v-else>
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  color="success"
+                  aria-label="Restore note"
+                  @click.stop="restore(note)"
+                >
+                  <v-icon icon="mdi-restore" size="small" />
+                </v-btn>
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  class="delete-btn"
+                  aria-label="Delete forever"
+                  @click.stop="deleteForever(note)"
+                >
+                  <v-icon icon="mdi-delete-alert-outline" size="small" />
+                </v-btn>
+              </template>
             </v-card-actions>
           </v-card>
         </div>
@@ -176,6 +301,7 @@
     </v-main>
 
     <v-btn
+      v-if="view === 'notes'"
       icon="mdi-plus"
       color="primary"
       size="large"
@@ -188,11 +314,26 @@
     />
 
     <v-snackbar v-model="snack" :timeout="5000" rounded="lg">
-      Note deleted
+      Moved to trash
       <template #actions>
-        <v-btn color="primary" variant="text" @click="undoDelete">Undo</v-btn>
+        <v-btn color="primary" variant="text" @click="undoMove">Undo</v-btn>
       </template>
     </v-snackbar>
+
+    <!-- Empty trash confirmation -->
+    <v-dialog v-model="confirmEmpty" max-width="420">
+      <v-card title="Empty trash?" class="rounded-lg">
+        <v-card-text>
+          {{ trashNotes.length }} {{ trashNotes.length === 1 ? 'note' : 'notes' }} will be
+          permanently deleted. This can't be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="confirmEmpty = false">Cancel</v-btn>
+          <v-btn color="error" variant="flat" @click="emptyTrashNow">Empty trash</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <NoteEditor v-model="editorOpen" :note="selectedNote" @save="save" />
     <UpdatePrompt />
@@ -205,11 +346,15 @@ import { useTheme } from 'vuetify';
 import NoteEditor from './components/NoteEditor.vue';
 import UpdatePrompt from './components/UpdatePrompt.vue';
 import {
+  TRASH_RETENTION_DAYS,
   getAllNotes,
   saveNote,
   deleteNote,
-  togglePin as dbTogglePin,
-  restoreNote
+  untrashNote,
+  deleteForever as dbDeleteForever,
+  emptyTrash,
+  cleanupTrash,
+  togglePin as dbTogglePin
 } from './db/notes';
 
 const theme = useTheme();
@@ -220,24 +365,37 @@ const editorOpen = ref(false);
 const selectedNote = ref(null);
 const online = ref(navigator.onLine);
 const search = ref('');
+const activeTag = ref(null);
+const view = ref('notes'); // 'notes' | 'trash'
 const snack = ref(false);
+const confirmEmpty = ref(false);
 const isDark = ref(theme.current.value === 'dark');
-let lastDeleted = null;
 
-const pendingCount = computed(() => notes.value.filter((n) => n.pendingSync).length);
+const pendingCount = computed(() =>
+  notes.value.filter((n) => !n.trashed && n.pendingSync).length
+);
+
+const activeNotes = computed(() =>
+  notes.value
+    .filter((n) => !n.trashed)
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updatedAt - a.updatedAt)
+);
+
+const trashNotes = computed(() =>
+  notes.value.filter((n) => n.trashed).sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0))
+);
 
 const visibleNotes = computed(() => {
+  const base = view.value === 'notes' ? activeNotes.value : trashNotes.value;
   const q = search.value.trim().toLowerCase();
-  return notes.value
-    .filter(
-      (n) =>
-        !q ||
-        (n.title || '').toLowerCase().includes(q) ||
-        (n.body || '').toLowerCase().includes(q)
-    )
-    .sort(
-      (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updatedAt - a.updatedAt
+  return base.filter((n) => {
+    if (view.value === 'notes' && activeTag.value && !(n.tags || []).includes(activeTag.value))
+      return false;
+    if (!q) return true;
+    return (
+      (n.title || '').toLowerCase().includes(q) || (n.body || '').toLowerCase().includes(q)
     );
+  });
 });
 
 async function refresh() {
@@ -250,8 +408,10 @@ function openEditor(note) {
 }
 
 async function save(note) {
-  await saveNote(note); // IndexedDB first — network never on the critical path
+  const { onSaved, ...fields } = note; // editor passes a completion callback for its status chip
+  await saveNote(fields); // IndexedDB first — network never on the critical path
   await refresh();
+  onSaved?.();
 }
 
 async function togglePin(note) {
@@ -260,19 +420,39 @@ async function togglePin(note) {
 }
 
 async function remove(note) {
-  lastDeleted = note;
-  await deleteNote(note.id);
-  notes.value = notes.value.filter((n) => n.id !== note.id); // optimistic
+  await deleteNote(note.id); // soft delete → trash
+  notes.value = notes.value.map((n) =>
+    n.id === note.id ? { ...n, trashed: true, trashedAt: Date.now() } : n
+  );
+  lastDeletedId = note.id;
   snack.value = true;
 }
 
-async function undoDelete() {
-  if (lastDeleted) {
-    await restoreNote(lastDeleted);
-    lastDeleted = null;
+let lastDeletedId = null;
+
+async function undoMove() {
+  if (lastDeletedId) {
+    await untrashNote(lastDeletedId);
+    lastDeletedId = null;
     await refresh();
   }
   snack.value = false;
+}
+
+async function restore(note) {
+  await untrashNote(note.id);
+  await refresh();
+}
+
+async function deleteForever(note) {
+  notes.value = notes.value.filter((n) => n.id !== note.id); // optimistic
+  await dbDeleteForever(note.id);
+}
+
+async function emptyTrashNow() {
+  confirmEmpty.value = false;
+  notes.value = notes.value.filter((n) => !n.trashed); // optimistic
+  await emptyTrash();
 }
 
 function toggleTheme() {
@@ -296,6 +476,11 @@ function timeAgo(ts) {
   });
 }
 
+function purgeIn(trashedAt) {
+  const days = Math.max(1, TRASH_RETENTION_DAYS - Math.floor((Date.now() - (trashedAt ?? Date.now())) / 86_400_000));
+  return `Purges in ${days} day${days > 1 ? 's' : ''}`;
+}
+
 function fullDate(ts) {
   return new Date(ts).toLocaleString(undefined, {
     day: 'numeric',
@@ -311,6 +496,7 @@ const setOffline = () => (online.value = false);
 onMounted(async () => {
   window.addEventListener('online', setOnline);
   window.addEventListener('offline', setOffline);
+  await cleanupTrash(); // enforce the 7-day retention on every app start
   await refresh();
   loading.value = false;
 });
