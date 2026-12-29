@@ -63,6 +63,13 @@
         @click="view = 'trash'"
       />
       <v-btn
+        icon="mdi-heart-pulse"
+        variant="text"
+        size="small"
+        aria-label="PWA internals"
+        @click="statusOpen = true"
+      />
+      <v-btn
         icon
         variant="text"
         size="small"
@@ -336,6 +343,7 @@
     </v-dialog>
 
     <NoteEditor v-model="editorOpen" :note="selectedNote" @save="save" />
+    <PwaStatus v-model="statusOpen" />
     <UpdatePrompt />
   </v-app>
 </template>
@@ -344,6 +352,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useTheme } from 'vuetify';
 import NoteEditor from './components/NoteEditor.vue';
+import PwaStatus from './components/PwaStatus.vue';
 import UpdatePrompt from './components/UpdatePrompt.vue';
 import {
   TRASH_RETENTION_DAYS,
@@ -363,6 +372,7 @@ const theme = useTheme();
 const notes = ref([]);
 const loading = ref(true);
 const editorOpen = ref(false);
+const statusOpen = ref(false);
 const selectedNote = ref(null);
 const online = ref(navigator.onLine);
 const search = ref('');
