@@ -51,7 +51,7 @@ export async function saveNote(note) {
     body,
     tags: extractTags(body),
     updatedAt: Date.now(),
-    pendingSync: true // flag for Chapter 6 background sync
+    pendingSync: true // cleared by syncPendingNotes() once the server accepts the note
   };
   await db.put(STORE, record);
   return record;

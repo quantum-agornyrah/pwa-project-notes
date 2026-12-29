@@ -3,12 +3,21 @@ import vue from '@vitejs/plugin-vue';
 import vuetify from 'vite-plugin-vuetify';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// The mock API runs on its own port; Vite forwards /api there in both dev
+// and preview, so the app can keep fetching same-origin '/api/...'.
+const MOCK_API = 'http://localhost:8787';
+
 export default defineConfig({
+  server: { proxy: { '/api': MOCK_API } },
+  preview: { proxy: { '/api': MOCK_API } },
   plugins: [
     vue(),
     vuetify({ autoImport: true }),
     VitePWA({
       registerType: 'prompt', // we control the update prompt in the UI
+      strategies: 'injectManifest', // Chapter 6: we own the service worker (src/sw.js)
+      srcDir: 'src',
+      filename: 'sw.js',
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'Notes PWA',
@@ -24,19 +33,16 @@ export default defineConfig({
           { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        runtimeCaching: [
-          {
-            // Example API route — network-first with cache fallback
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 }
-            }
-          }
-        ]
+      // globPatterns used to live under `workbox` (generateSW-only). The
+      // precache list is still injected into src/sw.js at build time.
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
+      },
+      // Serve the service worker in `npm run dev` too, so Background Sync can
+      // be tested without a full build+preview cycle.
+      devOptions: {
+        enabled: true,
+        type: 'module'
       }
     })
   ]

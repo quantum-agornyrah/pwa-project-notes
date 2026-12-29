@@ -356,6 +356,7 @@ import {
   cleanupTrash,
   togglePin as dbTogglePin
 } from './db/notes';
+import { requestNotesSync } from './db/sync-core';
 
 const theme = useTheme();
 
@@ -410,6 +411,7 @@ function openEditor(note) {
 async function save(note) {
   const { onSaved, ...fields } = note; // editor passes a completion callback for its status chip
   await saveNote(fields); // IndexedDB first — network never on the critical path
+  requestNotesSync(); // hand the browser the "knock until it opens" sticky note
   await refresh();
   onSaved?.();
 }
@@ -493,9 +495,15 @@ function fullDate(ts) {
 const setOnline = () => (online.value = true);
 const setOffline = () => (online.value = false);
 
+// Service worker → page messages arrive on navigator.serviceWorker, not window.
+const onSwMessage = (event) => {
+  if (event.data?.type === 'notes-synced') refresh(); // pending badges can now clear
+};
+
 onMounted(async () => {
   window.addEventListener('online', setOnline);
   window.addEventListener('offline', setOffline);
+  navigator.serviceWorker?.addEventListener('message', onSwMessage);
   await cleanupTrash(); // enforce the 7-day retention on every app start
   await refresh();
   loading.value = false;
@@ -504,5 +512,6 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('online', setOnline);
   window.removeEventListener('offline', setOffline);
+  navigator.serviceWorker?.removeEventListener('message', onSwMessage);
 });
 </script>
