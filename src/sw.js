@@ -9,8 +9,9 @@ import {
   createHandlerBoundToURL
 } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
-import { NetworkFirst } from 'workbox-strategies';
+import { NetworkFirst, CacheFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
+import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { SYNC_TAG, syncPendingNotes } from './db/sync-core';
 
 // --- App shell precaching (same behavior the old generateSW config produced) ---
@@ -27,6 +28,26 @@ registerRoute(
   new NetworkFirst({
     cacheName: 'api-cache',
     plugins: [new ExpirationPlugin({ maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 })]
+  })
+);
+
+// Chapter 7, lesson: pick the strategy to match how the data changes.
+//   • App shell  → precache (replaced wholesale on every deploy)
+//   • /api data  → NetworkFirst (fresh if we can be, stale beats broken)
+//   • Fonts      → CacheFirst (they never change; never pay network for them)
+// Without this route, Inter came from Google Fonts over the network on every
+// cold start — the one uncached gap in an otherwise offline-first app.
+registerRoute(
+  ({ url }) =>
+    url.origin === 'https://fonts.googleapis.com' ||
+    url.origin === 'https://fonts.gstatic.com',
+  new CacheFirst({
+    cacheName: 'google-fonts',
+    plugins: [
+      // Cache only real successes (status 0 = opaque but served, e.g. CORS-limited)
+      new CacheableResponsePlugin({ statuses: [0, 200] }),
+      new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 })
+    ]
   })
 );
 
