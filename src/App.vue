@@ -327,6 +327,15 @@
       </template>
     </v-snackbar>
 
+    <v-snackbar
+      v-model="status.show"
+      :timeout="status.color === 'error' ? 8000 : 4000"
+      :color="status.color"
+      rounded="lg"
+    >
+      {{ status.text }}
+    </v-snackbar>
+
     <!-- Empty trash confirmation -->
     <v-dialog v-model="confirmEmpty" max-width="420">
       <v-card title="Empty trash?" class="rounded-lg">
@@ -349,11 +358,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import { useTheme } from 'vuetify';
 import NoteEditor from './components/NoteEditor.vue';
-import PwaStatus from './components/PwaStatus.vue';
 import UpdatePrompt from './components/UpdatePrompt.vue';
+import { reportError } from './error-hub';
+
+// Chapter 8: code-splitting. The diagnostics dialog ships as a separate
+// chunk, downloaded only when someone actually opens it.
+const PwaStatus = defineAsyncComponent(() => import('./components/PwaStatus.vue'));
 import {
   TRASH_RETENTION_DAYS,
   getAllNotes,
@@ -380,6 +393,7 @@ const activeTag = ref(null);
 const view = ref('notes'); // 'notes' | 'trash'
 const snack = ref(false);
 const confirmEmpty = ref(false);
+const status = ref({ show: false, text: '', color: 'primary' });
 const isDark = ref(theme.current.value === 'dark');
 
 const pendingCount = computed(() =>
@@ -410,7 +424,12 @@ const visibleNotes = computed(() => {
 });
 
 async function refresh() {
-  notes.value = await getAllNotes();
+  try {
+    notes.value = await getAllNotes();
+  } catch (err) {
+    // e.g. private-mode browsers that block IndexedDB — the UI must say so
+    reportError('Could not load notes (storage blocked?)', err);
+  }
 }
 
 function openEditor(note) {
@@ -420,7 +439,13 @@ function openEditor(note) {
 
 async function save(note) {
   const { onSaved, ...fields } = note; // editor passes a completion callback for its status chip
-  await saveNote(fields); // IndexedDB first — network never on the critical path
+  try {
+    await saveNote(fields); // IndexedDB first — network never on the critical path
+  } catch (err) {
+    // Storage quota exceeded, blocked IndexedDB, ... Editor stays open and
+    // its status stays "Unsaved" because we never call onSaved.
+    return reportError('Save failed', err);
+  }
   requestNotesSync(); // hand the browser the "knock until it opens" sticky note
   await refresh();
   onSaved?.();
@@ -505,6 +530,14 @@ function fullDate(ts) {
 const setOnline = () => (online.value = true);
 const setOffline = () => (online.value = false);
 
+function notify(text, color = 'primary') {
+  status.value = { show: true, text, color };
+}
+
+// error-hub and main.js announce themselves the same way UpdatePrompt does.
+const onAppError = (event) => notify(String(event.detail ?? 'Something went wrong'), 'error');
+const onOfflineReady = () => notify('Ready to work offline ✓', 'success');
+
 // Service worker → page messages arrive on navigator.serviceWorker, not window.
 const onSwMessage = (event) => {
   if (event.data?.type === 'notes-synced') refresh(); // pending badges can now clear
@@ -513,6 +546,8 @@ const onSwMessage = (event) => {
 onMounted(async () => {
   window.addEventListener('online', setOnline);
   window.addEventListener('offline', setOffline);
+  window.addEventListener('app-error', onAppError);
+  window.addEventListener('pwa-offline-ready', onOfflineReady);
   navigator.serviceWorker?.addEventListener('message', onSwMessage);
   await cleanupTrash(); // enforce the 7-day retention on every app start
   await refresh();
@@ -522,6 +557,8 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('online', setOnline);
   window.removeEventListener('offline', setOffline);
+  window.removeEventListener('app-error', onAppError);
+  window.removeEventListener('pwa-offline-ready', onOfflineReady);
   navigator.serviceWorker?.removeEventListener('message', onSwMessage);
 });
 </script>

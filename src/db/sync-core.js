@@ -1,4 +1,5 @@
 import { getAllNotes, clearSyncFlags } from './notes';
+import { API_ENDPOINT } from '../config';
 
 export const SYNC_TAG = 'notes-sync';
 
@@ -10,7 +11,7 @@ export async function syncPendingNotes() {
   const pending = (await getAllNotes()).filter((n) => n.pendingSync);
   if (pending.length === 0) return { synced: 0 };
 
-  const res = await fetch('/api/notes', {
+  const res = await fetch(API_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ notes: pending })
