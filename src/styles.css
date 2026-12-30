@@ -153,6 +153,28 @@ kbd {
   cursor: pointer;
 }
 
+/* Chapter 8: respect users who opt out of motion — flashing/sliding UI
+   can make people physically ill. This is an a11y requirement, not a nicety. */
+@media (prefers-reduced-motion: reduce) {
+  .note-card,
+  .swatch,
+  .fab-btn {
+    transition: none;
+    animation: none;
+  }
+
+  .note-card:hover {
+    transform: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+}
+
+/* Visible focus ring for keyboard users (invisible focus = broken app to them) */
+:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
 @keyframes card-in {
   from {
     opacity: 0;

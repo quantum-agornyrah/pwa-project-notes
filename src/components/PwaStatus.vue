@@ -75,6 +75,33 @@
             No &lt;link rel="manifest"&gt; found — or it failed to fetch.
           </div>
 
+          <!-- Storage: the lifeblood of a local-first app -->
+          <div class="text-overline text-medium-emphasis mt-4 mb-1">Storage &amp; build</div>
+          <template v-if="storage">
+            <Row label="used / quota" :value="`${storage.used} of ${storage.quota} (${storage.percent})`" />
+            <Row label="persistence">
+              <span class="d-flex align-center">
+                <v-chip :color="storage.persisted ? 'success' : 'warning'" size="x-small" label variant="tonal">
+                  {{ storage.persisted ? 'best-effort protected' : 'evictable' }}
+                </v-chip>
+                <v-btn
+                  v-if="!storage.persisted"
+                  variant="text"
+                  size="x-small"
+                  class="ml-2"
+                  @click="requestPersist"
+                >
+                  Request persistence
+                </v-btn>
+              </span>
+            </Row>
+            <div v-if="storage.note" class="text-caption text-medium-emphasis">{{ storage.note }}</div>
+          </template>
+          <div v-else class="text-caption text-medium-emphasis mb-2">
+            Storage Estimation API unavailable in this browser.
+          </div>
+          <Row label="app version" :value="appVersion" />
+
           <!-- Capability + permission matrix -->
           <div class="text-overline text-medium-emphasis mt-4 mb-1">Chapter readiness</div>
           <Row v-for="f in info.features" :key="f.label" :label="f.label">
@@ -114,6 +141,43 @@ watch(
 
 const dev = import.meta.env.DEV;
 const loading = ref(false);
+
+// Vite's `define` replaces bare identifiers in script scope — templates
+// compile to _ctx lookups, so we bridge them through a const.
+const appVersion = `v${__APP_VERSION__} · built ${new Date(__BUILD_DATE__).toLocaleString()}`;
+
+const storage = ref(null);
+
+function fmtBytes(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)} KB`;
+  return `${n} B`;
+}
+
+async function loadStorage() {
+  if (!navigator.storage?.estimate) return null;
+  const est = await navigator.storage.estimate();
+  const used = est.usage ?? 0;
+  const quota = est.quota ?? 0;
+  return {
+    used: fmtBytes(used),
+    quota: fmtBytes(quota),
+    percent: quota ? `${((used / quota) * 100).toFixed(2)}%` : '—',
+    persisted: (await navigator.storage.persisted?.()) ?? false,
+    note: ''
+  };
+}
+
+async function requestPersist() {
+  // The browser is the authority — it can refuse (or grant silently).
+  const ok = await navigator.storage.persist();
+  if (storage.value) {
+    storage.value.persisted = ok;
+    storage.value.note = ok
+      ? 'granted — data survives aggressive storage pressure'
+      : 'denied — browser policy decides; usually granted after engagement';
+  }
+}
 
 // Tiny local component for label/value rows (render function keeps this file self-contained).
 const Row = {
@@ -209,6 +273,7 @@ async function load() {
       { label: 'Chapter 8 · push notifications', ok: 'PushManager' in window }
     ];
 
+    storage.value = await loadStorage();
     info.value = {
       sw,
       caches: cachesInfo,
